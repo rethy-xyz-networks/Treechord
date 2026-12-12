@@ -41,6 +41,16 @@ pub fn valid_keys() -> Vec<String> {
     for n in 1..=5 {
         keys.push(format!("bindLaunch{n}"));
     }
+    keys.extend(opt_in_keys());
+    keys
+}
+
+/// Keys that are only active when present in the configuration file. They are
+/// left out of the default configuration so their chords stay with Windows.
+pub fn opt_in_keys() -> Vec<String> {
+    // Win+Ctrl+R is reserved for reloading the configuration.
+    let mut keys: Vec<String> = ('A'..='Z').filter(|&c| c != 'R').map(|c| format!("bindCtrl{c}")).collect();
+    keys.push("bindCtrlEnter".into());
     keys
 }
 
@@ -94,8 +104,10 @@ pub fn init(path: &str) -> std::io::Result<bool> {
     if std::path::Path::new(path).exists() {
         return Ok(false);
     }
+    let opt_in = opt_in_keys();
     let entries: Vec<String> = valid_keys()
         .into_iter()
+        .filter(|key| !opt_in.contains(key))
         .map(|key| {
             let value = if key == "bindE" {
                 "[ \"CabinetWClass\", \"C:/Windows/explorer.exe\" ]"
