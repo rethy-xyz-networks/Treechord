@@ -221,9 +221,17 @@ fn key_down(vk: u16) -> bool {
 }
 
 /// Name of the binding for Win + (modifiers) + `vk`, if there is one.
-fn bind_name(vk: u32, shift: bool, alt: bool) -> Option<String> {
-    if shift && alt {
+fn bind_name(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<String> {
+    if [ctrl, shift, alt].iter().filter(|&&m| m).count() > 1 {
         return None;
+    }
+    if ctrl {
+        return match vk {
+            // Win+Ctrl+R reloads the configuration.
+            0x41..=0x5A if vk != b'R' as u32 => Some(format!("bindCtrl{}", vk as u8 as char)),
+            0x0D => Some("bindCtrlEnter".into()),
+            _ => None,
+        };
     }
     let prefix = if shift {
         "Shift"
@@ -277,10 +285,12 @@ fn handle_key(msg: u32, vk: u32) -> bool {
             unsafe { PostMessageW(app.hwnd, WM_RELOAD, 0, 0) };
             return swallow(app);
         }
-        if ctrl || app.suspended {
+        if app.suspended {
             return false;
         }
-        match bind_name(vk, shift, alt) {
+        match bind_name(vk, ctrl, shift, alt) {
+            // Win+Ctrl chords are opt-in: absent from the configuration, they go to Windows.
+            Some(name) if ctrl && !app.config.binds.contains_key(&name) => false,
             Some(name) => {
                 app.pending.push_back(name);
                 unsafe { PostMessageW(app.hwnd, WM_FIRE, 0, 0) };
